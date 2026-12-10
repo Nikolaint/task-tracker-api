@@ -22,6 +22,9 @@ class TagViewSet(viewsets.ModelViewSet):
 
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
+    filterset_fields = ("status", "priority", "project", "tags")
+    search_fields = ("title", "description")
+    ordering_fields = ("deadline", "priority", "created_at")
 
     def get_queryset(self):
         return (
