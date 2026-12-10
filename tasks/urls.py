@@ -3,8 +3,8 @@ from rest_framework.routers import DefaultRouter
 from .views import ProjectViewSet, TagViewSet, TaskViewSet
 
 router = DefaultRouter()
-router.register("projects", ProjectViewSet)
+router.register("projects", ProjectViewSet, basename="project")
 router.register("tags", TagViewSet)
-router.register("tasks", TaskViewSet)
+router.register("tasks", TaskViewSet, basename="task")
 
 urlpatterns = router.urls
