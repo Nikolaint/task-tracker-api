@@ -1,8 +1,15 @@
-from rest_framework import viewsets
+from django.contrib.auth.models import User
+from rest_framework import generics, viewsets
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import AllowAny
 
 from .models import Project, Tag, Task
-from .serializers import ProjectSerializer, TagSerializer, TaskSerializer
+from .serializers import (
+    ProjectSerializer,
+    RegisterSerializer,
+    TagSerializer,
+    TaskSerializer,
+)
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -44,3 +51,8 @@ class TaskViewSet(viewsets.ModelViewSet):
         if project and project.owner != self.request.user:
             raise PermissionDenied("Нельзя переносить задачу в чужой проект.")
         serializer.save()
+
+class RegisterView(generics.CreateAPIView):
+    queryset = User.objects.all()
+    permission_classes = (AllowAny,)
+    serializer_class = RegisterSerializer
