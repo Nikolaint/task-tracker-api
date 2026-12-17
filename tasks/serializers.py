@@ -56,3 +56,12 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop("password2")
         return User.objects.create_user(**validated_data)
+
+class ProjectStatsSerializer(serializers.Serializer):
+    project_id = serializers.IntegerField()
+    project_name = serializers.CharField()
+    total_tasks = serializers.IntegerField()
+    todo_tasks = serializers.IntegerField()
+    in_progress_tasks = serializers.IntegerField()
+    done_tasks = serializers.IntegerField()
+    overdue_tasks = serializers.IntegerField()

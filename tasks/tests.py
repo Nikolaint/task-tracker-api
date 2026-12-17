@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -206,3 +209,39 @@ class TaskTrackerFullAPITests(APITestCase):
         self.assertEqual(response.data["count"], 12)
         self.assertEqual(len(response.data["results"]), 10)
         self.assertIsNotNone(response.data["next"])
+
+    def test_project_stats_endpoint(self):
+        self.client.force_authenticate(user=self.user_owner)
+        now = timezone.now()
+
+        # 1. Просроченная невыполненная задача (должна попасть в overdue_tasks)
+        Task.objects.create(
+            project=self.project_owner,
+            title="Просроченная задача",
+            status=Task.Status.IN_PROGRESS,
+            deadline=now - timedelta(days=1),
+        )
+        # 2. Просроченная по дате, но уже выполненная задача (НЕ должна попасть в overdue_tasks)
+        Task.objects.create(
+            project=self.project_owner,
+            title="Выполненная вовремя",
+            status=Task.Status.DONE,
+            deadline=now - timedelta(days=2),
+        )
+
+        url = reverse("project-stats", args=[self.project_owner.id])
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["project_id"], self.project_owner.id)
+        self.assertEqual(response.data["total_tasks"], 4)
+        self.assertEqual(response.data["todo_tasks"], 1)
+        self.assertEqual(response.data["in_progress_tasks"], 1)
+        self.assertEqual(response.data["done_tasks"], 2)
+        self.assertEqual(response.data["overdue_tasks"], 1)
+
+    def test_user_cannot_view_other_project_stats(self):
+        self.client.force_authenticate(user=self.user_owner)
+        url = reverse("project-stats", args=[self.project_other.id])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

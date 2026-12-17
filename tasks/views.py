@@ -1,11 +1,17 @@
 from django.contrib.auth.models import User
+from django.db.models import Count, Q
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 
 from .models import Project, Tag, Task
 from .serializers import (
     ProjectSerializer,
+    ProjectStatsSerializer,
     RegisterSerializer,
     TagSerializer,
     TaskSerializer,
@@ -20,6 +26,31 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    @action(detail=True, methods=["get"], url_path="stats")
+    @extend_schema(responses=ProjectStatsSerializer)
+    def stats(self, request, pk=None):
+        project = self.get_object()
+        now = timezone.now()
+
+        agg = project.tasks.aggregate(
+            total_tasks=Count("id"),
+            todo_tasks=Count("id", filter=Q(status=Task.Status.TODO)),
+            in_progress_tasks=Count("id", filter=Q(status=Task.Status.IN_PROGRESS)),
+            done_tasks=Count("id", filter=Q(status=Task.Status.DONE)),
+            overdue_tasks=Count(
+                "id",
+                filter=Q(deadline__lt=now) & ~Q(status=Task.Status.DONE),
+            ),
+        )
+
+        data = {
+            "project_id": project.id,
+            "project_name": project.name,
+            **agg,
+        }
+        serializer = ProjectStatsSerializer(data)
+        return Response(serializer.data)
 
 
 class TagViewSet(viewsets.ModelViewSet):
@@ -51,6 +82,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         if project and project.owner != self.request.user:
             raise PermissionDenied("Нельзя переносить задачу в чужой проект.")
         serializer.save()
+
 
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
