@@ -245,3 +245,54 @@ class TaskTrackerFullAPITests(APITestCase):
         url = reverse("project-stats", args=[self.project_other.id])
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_complete_task_action(self):
+        self.client.force_authenticate(user=self.user_owner)
+        url = reverse("task-complete", args=[self.task_todo.id])
+
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], Task.Status.DONE)
+
+        self.task_todo.refresh_from_db()
+        self.assertEqual(self.task_todo.status, Task.Status.DONE)
+
+    def test_user_cannot_complete_other_user_task(self):
+        self.client.force_authenticate(user=self.user_owner)
+        url = reverse("task-complete", args=[self.task_other.id])
+
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_overdue_tasks_action(self):
+        self.client.force_authenticate(user=self.user_owner)
+        now = timezone.now()
+
+        overdue_task = Task.objects.create(
+            project=self.project_owner,
+            title="Горящий дедлайн",
+            status=Task.Status.TODO,
+            deadline=now - timedelta(hours=3),
+        )
+        # Выполненная задача с прошедшим дедлайном не должна попасть в overdue
+        Task.objects.create(
+            project=self.project_owner,
+            title="Уже закрыта",
+            status=Task.Status.DONE,
+            deadline=now - timedelta(days=1),
+        )
+        # Чужая просроченная задача тоже не должна попасть
+        Task.objects.create(
+            project=self.project_other,
+            title="Чужой дедлайн",
+            status=Task.Status.TODO,
+            deadline=now - timedelta(days=1),
+        )
+
+        url = reverse("task-overdue")
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], overdue_task.id)
+

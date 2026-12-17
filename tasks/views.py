@@ -83,6 +83,31 @@ class TaskViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Нельзя переносить задачу в чужой проект.")
         serializer.save()
 
+    @extend_schema(request=None, responses=TaskSerializer)
+    @action(detail=True, methods=["post"], url_path="complete")
+    def complete(self, request, pk=None):
+        task = self.get_object()
+        task.status = Task.Status.DONE
+        task.save(update_fields=["status", "updated_at"])
+        serializer = self.get_serializer(task)
+        return Response(serializer.data)
+
+    @extend_schema(responses=TaskSerializer(many=True))
+    @action(detail=False, methods=["get"], url_path="overdue")
+    def overdue(self, request):
+        queryset = self.filter_queryset(
+            self.get_queryset().filter(
+                deadline__lt=timezone.now(),
+            ).exclude(status=Task.Status.DONE)
+        )
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+
 
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
