@@ -16,10 +16,24 @@ class Project(models.Model):
 
 
 class Tag(models.Model):
-    name = models.CharField(max_length=50, unique=True)
+    name = models.CharField(max_length=50)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tags",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "name"],
+                name="unique_tag_per_owner",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name
+
 
 
 class Task(models.Model):

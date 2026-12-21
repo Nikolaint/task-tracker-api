@@ -27,8 +27,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
-    @action(detail=True, methods=["get"], url_path="stats")
     @extend_schema(responses=ProjectStatsSerializer)
+    @action(detail=True, methods=["get"], url_path="stats")
     def stats(self, request, pk=None):
         project = self.get_object()
         now = timezone.now()
@@ -54,8 +54,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
 
 class TagViewSet(viewsets.ModelViewSet):
-    queryset = Tag.objects.all()
     serializer_class = TagSerializer
+
+    def get_queryset(self):
+        return Tag.objects.filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
 
 class TaskViewSet(viewsets.ModelViewSet):
@@ -106,7 +111,6 @@ class TaskViewSet(viewsets.ModelViewSet):
             return self.get_paginated_response(serializer.data)
         serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
-
 
 
 class RegisterView(generics.CreateAPIView):

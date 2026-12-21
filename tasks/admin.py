@@ -11,7 +11,8 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
-    list_display = ("id", "name")
+    list_display = ("id", "name", "owner")
+    list_filter = ("owner",)
     search_fields = ("name",)
 
 
